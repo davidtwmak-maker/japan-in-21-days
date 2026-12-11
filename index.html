@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Tabi21 — Learn Travel Japanese in 21 Days</title>
+  <meta name="description" content="A mobile-first, offline-capable 21-day Japanese travel study companion with interactive Hiragana &amp; Katakana drills, survival kanji, audio phrasebook, and roleplay dialogues.">
+  <meta name="theme-color" content="#FAF8F4">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Tabi21">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Shippori+Mincho:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header id="app-header" class="app-header">
+    <div class="header-inner">
+      <a href="#plan" class="brand" id="brand-home" aria-label="Tabi21 Home">
+        <span class="brand-seal" aria-hidden="true">旅</span>
+        <span class="brand-text">
+          <span class="brand-name">Tabi21</span>
+          <span class="brand-sub">21-Day Travel Japanese</span>
+        </span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Primary sections">
+        <button type="button" class="nav-tab is-active" data-tab="plan" id="nav-desktop-plan">21-Day Plan</button>
+        <button type="button" class="nav-tab" data-tab="kana" id="nav-desktop-kana">Kana</button>
+        <button type="button" class="nav-tab" data-tab="phrases" id="nav-desktop-phrases">Phrases</button>
+        <button type="button" class="nav-tab" data-tab="kanji" id="nav-desktop-kanji">Kanji</button>
+        <button type="button" class="nav-tab" data-tab="practice" id="nav-desktop-practice">Speak</button>
+      </nav>
+
+      <div class="header-controls">
+        <button type="button" class="control-pill" id="toggle-romaji" aria-pressed="false" title="Toggle romaji pronunciation guides">
+          <span class="control-label">Romaji</span>
+          <span class="control-state" id="romaji-state-label">On</span>
+        </button>
+        <button type="button" class="control-pill" id="toggle-speed" aria-pressed="false" title="Toggle speech playback speed">
+          <span class="control-label">Audio</span>
+          <span class="control-state" id="speed-state-label">1.0×</span>
+        </button>
+        <button type="button" class="icon-btn" id="open-settings" aria-label="Trip date, audio voice, and offline settings" title="Trip &amp; Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09c-.658.003-1.25.396-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-main" class="app-main">
+    <!-- TAB 1: 21-DAY STUDY PLAN -->
+    <section id="view-plan" class="tab-view is-active" aria-labelledby="plan-heading">
+      <div class="hero-card">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <p class="eyebrow">Functional Traveler Path</p>
+            <h1 id="plan-heading" class="hero-title">Read &amp; Speak Japan in 3 Weeks</h1>
+            <p class="hero-lead">30–45 minutes a day: Week 1 for kana &amp; core greetings, Week 2 for survival patterns &amp; 50+ sign kanji, Week 3 for live scenarios without romaji.</p>
+          </div>
+          <div class="hero-actions">
+            <div id="trip-countdown-pill" class="trip-pill" role="status"></div>
+            <button type="button" class="btn-secondary btn-sm" id="btn-set-trip-inline">Set Trip Date</button>
+          </div>
+        </div>
+
+        <div class="progress-block">
+          <div class="progress-meta">
+            <span id="overall-progress-label">0 of 21 days completed</span>
+            <span id="overall-progress-pct">0%</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="21" aria-valuenow="0" id="overall-progress-bar-wrap">
+            <div class="progress-fill" id="overall-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="stats-strip">
+          <div class="stat-item">
+            <span class="stat-value" id="stat-days">0/21</span>
+            <span class="stat-label">Days Done</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value" id="stat-kana">0/92</span>
+            <span class="stat-label">Kana Mastered</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value" id="stat-kanji">0/54</span>
+            <span class="stat-label">Kanji Read</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value" id="stat-phrases">0</span>
+            <span class="stat-label">Saved Phrases</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-toolbar">
+        <div class="segmented-pills" role="tablist" aria-label="Filter study plan by week">
+          <button type="button" class="filter-pill is-active" data-week="all" id="week-filter-all">All 21 Days</button>
+          <button type="button" class="filter-pill" data-week="1" id="week-filter-1">Week 1 · Kana</button>
+          <button type="button" class="filter-pill" data-week="2" id="week-filter-2">Week 2 · Patterns</button>
+          <button type="button" class="filter-pill" data-week="3" id="week-filter-3">Week 3 · Speaking</button>
+        </div>
+        <button type="button" class="btn-text" id="btn-jump-today">Jump to Current Day</button>
+      </div>
+
+      <div id="plan-days-list" class="days-list"></div>
+    </section>
+
+    <!-- TAB 2: KANA TRAINER -->
+    <section id="view-kana" class="tab-view" aria-labelledby="kana-heading" hidden>
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Reading Foundation</p>
+          <h2 id="kana-heading" class="section-title">Hiragana &amp; Katakana Lab</h2>
+        </div>
+        <div class="kana-progress-summary" id="kana-progress-summary">0 / 92 basic kana mastered</div>
+      </div>
+
+      <div class="section-toolbar">
+        <div class="segmented-pills" role="tablist" aria-label="Kana learning mode">
+          <button type="button" class="filter-pill is-active" data-kana-mode="chart" id="kana-mode-chart">Chart</button>
+          <button type="button" class="filter-pill" data-kana-mode="quiz" id="kana-mode-quiz">Quiz</button>
+          <button type="button" class="filter-pill" data-kana-mode="words" id="kana-mode-words">Word Drill</button>
+        </div>
+
+        <div class="segmented-pills" role="tablist" aria-label="Kana script selector" id="kana-script-tabs">
+          <button type="button" class="filter-pill is-active" data-script="hiragana" id="kana-script-hiragana">Hiragana (46)</button>
+          <button type="button" class="filter-pill" data-script="katakana" id="kana-script-katakana">Katakana (46)</button>
+          <button type="button" class="filter-pill" data-script="dakuten" id="kana-script-dakuten">Dakuten (50)</button>
+        </div>
+      </div>
+
+      <!-- Kana Mode 1: Gojuon Chart -->
+      <div id="kana-chart-panel" class="kana-panel">
+        <p class="helper-note">Tap any character to hear native pronunciation, see a memory hook, and mark it mastered. Mastered tiles show a subtle matcha stamp.</p>
+        <div class="kana-column-headers" aria-hidden="true">
+          <span></span>
+          <span>a</span>
+          <span>i</span>
+          <span>u</span>
+          <span>e</span>
+          <span>o</span>
+        </div>
+        <div id="kana-grid" class="kana-grid"></div>
+      </div>
+
+      <!-- Kana Mode 2: Interactive Quiz -->
+      <div id="kana-quiz-panel" class="kana-panel" hidden>
+        <div class="quiz-controls-card">
+          <div class="quiz-control-row">
+            <label for="quiz-type-select" class="control-group-label">Quiz Mode</label>
+            <div class="segmented-pills" id="quiz-type-pills">
+              <button type="button" class="filter-pill is-active" data-quiz-type="mc" id="quiz-type-mc">Multiple Choice</button>
+              <button type="button" class="filter-pill" data-quiz-type="type" id="quiz-type-type">Type Romaji</button>
+              <button type="button" class="filter-pill" data-quiz-type="listen" id="quiz-type-listen">Listening</button>
+            </div>
+          </div>
+
+          <div class="quiz-control-row">
+            <span class="control-group-label">Rows</span>
+            <div class="row-chips" id="quiz-row-chips"></div>
+          </div>
+
+          <div class="quiz-control-row quiz-control-inline">
+            <label class="checkbox-inline" for="quiz-weakest-only">
+              <input type="checkbox" id="quiz-weakest-only">
+              <span>Prioritize unmastered / missed kana</span>
+            </label>
+            <button type="button" class="btn-secondary btn-sm" id="btn-reset-quiz-stats">Reset Streak</button>
+          </div>
+        </div>
+
+        <div class="quiz-stage" id="kana-quiz-stage">
+          <div class="quiz-scoreboard">
+            <span>Score: <strong id="quiz-score">0 / 0</strong></span>
+            <span>Streak: <strong id="quiz-streak">0</strong></span>
+          </div>
+          <div class="quiz-prompt-box" id="quiz-prompt-box"></div>
+          <div id="quiz-answer-area" class="quiz-answer-area"></div>
+          <div id="quiz-feedback" class="quiz-feedback" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Kana Mode 3: Real Word Reading Drill -->
+      <div id="kana-words-panel" class="kana-panel" hidden>
+        <div class="word-drill-card" id="word-drill-card"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SURVIVAL PHRASEBOOK -->
+    <section id="view-phrases" class="tab-view" aria-labelledby="phrases-heading" hidden>
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Speak Right Away</p>
+          <h2 id="phrases-heading" class="section-title">Survival Phrasebook &amp; Builder</h2>
+        </div>
+      </div>
+
+      <!-- 4-Pattern Builder -->
+      <div class="pattern-builder-card" id="pattern-builder-card">
+        <div class="pattern-header">
+          <div>
+            <h3 class="card-heading">4-Pattern Sentence Builder</h3>
+            <p class="helper-note">Swap one noun into a core polite frame to say dozens of practical travel sentences immediately.</p>
+          </div>
+        </div>
+        <div class="segmented-pills" id="pattern-tabs" role="tablist" aria-label="Sentence pattern templates"></div>
+        <div class="pattern-output" id="pattern-output"></div>
+        <div class="pattern-chips-label">Swap word:</div>
+        <div class="pattern-chips" id="pattern-chips"></div>
+      </div>
+
+      <!-- Search & Category Filter -->
+      <div class="phrase-filter-bar">
+        <div class="search-input-wrap">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="phrase-search" class="search-input" placeholder="Search English, romaji, or kana (e.g., ramen, train, check)..." aria-label="Search travel phrases">
+          <button type="button" class="clear-search-btn" id="clear-phrase-search" hidden aria-label="Clear search">Clear</button>
+        </div>
+        <div class="segmented-pills scrollable-pills" id="phrase-category-tabs" role="tablist" aria-label="Phrase categories">
+          <button type="button" class="filter-pill is-active" data-phrase-cat="all" id="phrase-cat-all">All</button>
+          <button type="button" class="filter-pill" data-phrase-cat="saved" id="phrase-cat-saved">Saved</button>
+          <button type="button" class="filter-pill" data-phrase-cat="essentials" id="phrase-cat-essentials">Essentials</button>
+          <button type="button" class="filter-pill" data-phrase-cat="restaurant" id="phrase-cat-restaurant">Restaurant</button>
+          <button type="button" class="filter-pill" data-phrase-cat="trains" id="phrase-cat-trains">Trains</button>
+          <button type="button" class="filter-pill" data-phrase-cat="shopping" id="phrase-cat-shopping">Shopping</button>
+          <button type="button" class="filter-pill" data-phrase-cat="hotel" id="phrase-cat-hotel">Hotel</button>
+          <button type="button" class="filter-pill" data-phrase-cat="numbers" id="phrase-cat-numbers">Numbers</button>
+        </div>
+      </div>
+
+      <div id="phrases-count-note" class="results-count"></div>
+      <div id="phrases-list" class="phrases-list"></div>
+    </section>
+
+    <!-- TAB 4: SURVIVAL KANJI -->
+    <section id="view-kanji" class="tab-view" aria-labelledby="kanji-heading" hidden>
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Instant Sign Recognition</p>
+          <h2 id="kanji-heading" class="section-title">54 Survival Kanji</h2>
+        </div>
+        <div class="kana-progress-summary" id="kanji-progress-summary">0 / 54 kanji recognized</div>
+      </div>
+
+      <div class="section-toolbar">
+        <div class="segmented-pills" role="tablist" aria-label="Kanji mode">
+          <button type="button" class="filter-pill is-active" data-kanji-mode="cards" id="kanji-mode-cards">Study Cards</button>
+          <button type="button" class="filter-pill" data-kanji-mode="quiz" id="kanji-mode-quiz">Sign Quiz</button>
+        </div>
+        <div class="segmented-pills scrollable-pills" role="tablist" aria-label="Kanji categories" id="kanji-category-tabs">
+          <button type="button" class="filter-pill is-active" data-kanji-cat="all" id="kanji-cat-all">All (54)</button>
+          <button type="button" class="filter-pill" data-kanji-cat="signs" id="kanji-cat-signs">Stations &amp; Signs</button>
+          <button type="button" class="filter-pill" data-kanji-cat="food" id="kanji-cat-food">Food &amp; Menus</button>
+          <button type="button" class="filter-pill" data-kanji-cat="practical" id="kanji-cat-practical">Doors, Money &amp; Urgent</button>
+        </div>
+      </div>
+
+      <div id="kanji-cards-panel">
+        <div id="kanji-grid" class="kanji-grid"></div>
+      </div>
+
+      <div id="kanji-quiz-panel" hidden>
+        <div class="quiz-stage" id="kanji-quiz-stage">
+          <div class="quiz-scoreboard">
+            <span>Score: <strong id="kanji-quiz-score">0 / 0</strong></span>
+            <span>Streak: <strong id="kanji-quiz-streak">0</strong></span>
+          </div>
+          <div class="quiz-prompt-box" id="kanji-quiz-prompt"></div>
+          <div id="kanji-quiz-answers" class="quiz-answer-area"></div>
+          <div id="kanji-quiz-feedback" class="quiz-feedback" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SPEAKING ROLEPLAY -->
+    <section id="view-practice" class="tab-view" aria-labelledby="practice-heading" hidden>
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Week 3 Speaking Gym</p>
+          <h2 id="practice-heading" class="section-title">Real-Life Scenario Roleplay</h2>
+        </div>
+        <div class="kana-progress-summary" id="roleplay-progress-summary">0 / 5 scenarios completed</div>
+      </div>
+
+      <div id="scenario-selector" class="scenario-selector"></div>
+      <div id="roleplay-player" class="roleplay-player"></div>
+    </section>
+  </main>
+
+  <!-- MOBILE BOTTOM NAVIGATION -->
+  <nav id="mobile-nav" class="mobile-nav" aria-label="Mobile sections">
+    <button type="button" class="mobile-nav-btn is-active" data-tab="plan" id="nav-mobile-plan">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+        <line x1="16" y1="2" x2="16" y2="6"></line>
+        <line x1="8" y1="2" x2="8" y2="6"></line>
+        <line x1="3" y1="10" x2="21" y2="10"></line>
+      </svg>
+      <span>Plan</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="kana" id="nav-mobile-kana">
+      <span class="mobile-nav-glyph" aria-hidden="true">あ</span>
+      <span>Kana</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="phrases" id="nav-mobile-phrases">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+      </svg>
+      <span>Phrases</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="kanji" id="nav-mobile-kanji">
+      <span class="mobile-nav-glyph" aria-hidden="true">駅</span>
+      <span>Kanji</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="practice" id="nav-mobile-practice">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+        <line x1="12" y1="19" x2="12" y2="23"></line>
+        <line x1="8" y1="23" x2="16" y2="23"></line>
+      </svg>
+      <span>Speak</span>
+    </button>
+  </nav>
+
+  <!-- MODAL 1: KANA DETAIL -->
+  <div id="kana-detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="kana-modal-char" hidden>
+    <div class="modal-card">
+      <div class="modal-top">
+        <span class="modal-eyebrow" id="kana-modal-script">Hiragana</span>
+        <button type="button" class="modal-close" id="close-kana-modal" aria-label="Close character details">×</button>
+      </div>
+      <div class="kana-modal-hero">
+        <div class="kana-modal-char" id="kana-modal-char">あ</div>
+        <div class="kana-modal-romaji" id="kana-modal-romaji">a</div>
+      </div>
+      <div class="kana-modal-mnemonic" id="kana-modal-mnemonic"></div>
+      <div class="kana-modal-example" id="kana-modal-example"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="kana-modal-speak">Speak (1.0×)</button>
+        <button type="button" class="btn-secondary" id="kana-modal-slow">Slow (0.75×)</button>
+        <button type="button" class="btn-secondary" id="kana-modal-master">Mark Mastered</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: SHOW LOCAL FULL-SCREEN CARD -->
+  <div id="show-local-modal" class="modal-backdrop show-local-backdrop" role="dialog" aria-modal="true" aria-labelledby="show-local-jp" hidden>
+    <div class="show-local-card">
+      <div class="show-local-top">
+        <span class="modal-eyebrow">Show to Staff / Local</span>
+        <button type="button" class="modal-close" id="close-show-local" aria-label="Close full screen phrase card">×</button>
+      </div>
+      <div class="show-local-body">
+        <p class="show-local-jp" id="show-local-jp"></p>
+        <p class="show-local-kana" id="show-local-kana"></p>
+        <div class="show-local-divider" aria-hidden="true"></div>
+        <p class="show-local-en" id="show-local-en"></p>
+        <p class="show-local-romaji romaji-text" id="show-local-romaji"></p>
+      </div>
+      <div class="show-local-footer">
+        <button type="button" class="btn-primary" id="show-local-speak">Speak Aloud</button>
+        <button type="button" class="btn-secondary" id="show-local-slow">Slow</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: TRIP & SETTINGS -->
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" hidden>
+    <div class="modal-card modal-card-wide">
+      <div class="modal-top">
+        <span class="modal-eyebrow">Companion Settings</span>
+        <button type="button" class="modal-close" id="close-settings-modal" aria-label="Close settings">×</button>
+      </div>
+      <h2 id="settings-modal-title" class="modal-title">Trip Schedule, Audio &amp; Offline App</h2>
+
+      <div class="settings-section">
+        <label for="setting-trip-date" class="settings-label">Trip Departure Date (Optional)</label>
+        <p class="helper-note">Set your flight date to see your trip countdown and automatically highlight today's recommended study day.</p>
+        <div class="settings-inline">
+          <input type="date" id="setting-trip-date" class="text-input">
+          <button type="button" class="btn-secondary btn-sm" id="clear-trip-date">Clear</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <label for="setting-voice-select" class="settings-label">Japanese Speech Voice</label>
+        <p class="helper-note">Uses your phone or browser's built-in Japanese voice (works offline on iOS &amp; Android once cached).</p>
+        <div class="settings-inline">
+          <select id="setting-voice-select" class="text-input"></select>
+          <button type="button" class="btn-secondary btn-sm" id="btn-test-voice">Test Voice</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h3 class="settings-label">Install on Phone for Offline Use in Japan</h3>
+        <ul class="install-steps">
+          <li><strong>iPhone / iPad (Safari):</strong> Tap the <strong>Share</strong> icon, then choose <strong>Add to Home Screen</strong>.</li>
+          <li><strong>Android (Chrome):</strong> Tap the <strong>⋮ Menu</strong>, then choose <strong>Install App</strong> or <strong>Add to Home Screen</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="settings-section">
+        <h3 class="settings-label">Backup &amp; Progress Data</h3>
+        <div class="settings-btn-group">
+          <button type="button" class="btn-secondary btn-sm" id="btn-export-progress">Export JSON</button>
+          <label class="btn-secondary btn-sm file-btn" for="input-import-progress">
+            Import JSON
+            <input type="file" id="input-import-progress" accept="application/json" hidden>
+          </label>
+          <button type="button" class="btn-danger-outline btn-sm" id="btn-reset-progress">Reset Progress</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./data.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
