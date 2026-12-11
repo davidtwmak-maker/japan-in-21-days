@@ -6,6 +6,7 @@
 
   const DEFAULT_STATE = {
     activeTab: 'plan',
+    showYue: true,
     hideRomaji: false,
     slowAudio: false,
     tripDate: '',
@@ -14,8 +15,9 @@
     openDay: 1,
     completedTasks: {},
     completedDays: {},
-    kanaMode: 'chart',
+    kanaMode: 'learn',
     kanaScript: 'hiragana',
+    learnRow: 'a',
     masteredKana: {},
     kanaMissed: {},
     quizType: 'mc',
@@ -39,6 +41,7 @@
   let voices = [];
   let currentKanaModalItem = null;
   let currentShowLocalItem = null;
+  const activeTraceChars = new Set();
 
   // Ephemeral quiz & roleplay session state
   let kanaQuizState = {
@@ -209,6 +212,15 @@
 
   // ---------- Global Controls & Navigation ----------
   function syncHeaderControls() {
+    const showYue = state.showYue !== false;
+    document.body.classList.toggle('hide-yue', !showYue);
+    const yueBtn = document.getElementById('toggle-yue');
+    const yueLabel = document.getElementById('yue-state-label');
+    if (yueBtn && yueLabel) {
+      yueBtn.setAttribute('aria-pressed', String(showYue));
+      yueLabel.textContent = showYue ? 'On' : 'Off';
+    }
+
     document.body.classList.toggle('hide-romaji', !!state.hideRomaji);
     const romajiBtn = document.getElementById('toggle-romaji');
     const romajiLabel = document.getElementById('romaji-state-label');
@@ -356,6 +368,7 @@
             </button>
             <div class="day-body" ${isOpen ? '' : 'hidden'}>
               <p class="day-summary-text">${esc(item.summary)}</p>
+              ${item.yue ? `<p class="day-yue yue-text">${esc(item.yue)}</p>` : ''}
               <ul class="day-tasks">${tasksHtml}</ul>
               <div class="day-footer-actions">
                 <button type="button" class="btn-primary btn-sm" data-jump-day="${item.day}">${esc(item.jumpAction.label)}</button>
@@ -377,7 +390,11 @@
 
     if (act.tab === 'kana') {
       state.kanaScript = act.script || 'hiragana';
-      state.kanaMode = act.mode || 'chart';
+      state.kanaMode = act.mode || 'learn';
+      if (act.learnRow) {
+        state.learnRow = act.learnRow;
+      }
+      activeTraceChars.clear();
       if (Array.isArray(act.rows) && act.rows.length) {
         state.quizRows = act.rows.slice();
       }
@@ -426,6 +443,10 @@
   function renderKanaTab() {
     updateKanaSummary();
 
+    if (!['learn', 'chart', 'quiz', 'words'].includes(state.kanaMode)) {
+      state.kanaMode = 'learn';
+    }
+
     document.querySelectorAll('[data-kana-mode]').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.kanaMode === state.kanaMode);
     });
@@ -436,13 +457,281 @@
     const scriptTabs = document.getElementById('kana-script-tabs');
     scriptTabs.hidden = state.kanaMode === 'words';
 
+    document.getElementById('kana-learn-panel').hidden = state.kanaMode !== 'learn';
     document.getElementById('kana-chart-panel').hidden = state.kanaMode !== 'chart';
     document.getElementById('kana-quiz-panel').hidden = state.kanaMode !== 'quiz';
     document.getElementById('kana-words-panel').hidden = state.kanaMode !== 'words';
 
+    if (state.kanaMode === 'learn') renderKanaLearn();
     if (state.kanaMode === 'chart') renderKanaChart();
     if (state.kanaMode === 'quiz') renderKanaQuiz();
     if (state.kanaMode === 'words') renderWordDrill();
+  }
+
+  const BASIC_LEARN_ROWS = ['a', 'ka', 'sa', 'ta', 'na', 'ha', 'ma', 'ya', 'ra', 'wa_n'];
+  const DAKUTEN_LEARN_ROWS = ['ga', 'za', 'da', 'ba', 'pa'];
+
+  function getLearnRowOrder(script = state.kanaScript) {
+    return script === 'dakuten' ? DAKUTEN_LEARN_ROWS : BASIC_LEARN_ROWS;
+  }
+
+  function getLearnRowChars(rowKey, script = state.kanaScript) {
+    const lesson = DATA.KANA_ROW_LESSONS && DATA.KANA_ROW_LESSONS[rowKey];
+    const targetRows = lesson && Array.isArray(lesson.rows) ? lesson.rows : [rowKey];
+    if (script === 'dakuten') {
+      return [...DATA.HIRAGANA_DAKUTEN, ...DATA.KATAKANA_DAKUTEN].filter((k) =>
+        targetRows.includes(k.row)
+      );
+    }
+    const pool = script === 'katakana' ? DATA.KATAKANA : DATA.HIRAGANA;
+    return pool.filter((k) => targetRows.includes(k.row));
+  }
+
+  function speakLearnText(text, forceSlow = false) {
+    if (!text) return;
+    if (forceSlow) {
+      speakJapanese(text, 0.75);
+    } else {
+      speakJapanese(text);
+    }
+  }
+
+  function initTraceCanvas(canvas) {
+    if (!canvas || canvas.dataset.traceBound === '1') return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    canvas.width = 360;
+    canvas.height = 360;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+    ctx.strokeStyle = '#1C1B18';
+    ctx.fillStyle = '#1C1B18';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    canvas.dataset.traceBound = '1';
+
+    let drawing = false;
+    let lastPt = null;
+
+    function getPoint(e) {
+      const rect = canvas.getBoundingClientRect();
+      const logicalW = canvas.width / 2;
+      const logicalH = canvas.height / 2;
+      return {
+        x: ((e.clientX - rect.left) / (rect.width || logicalW)) * logicalW,
+        y: ((e.clientY - rect.top) / (rect.height || logicalH)) * logicalH
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      drawing = true;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unsupported
+      }
+      lastPt = getPoint(e);
+      ctx.beginPath();
+      ctx.arc(lastPt.x, lastPt.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#1C1B18';
+      ctx.fill();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drawing || !lastPt) return;
+      e.preventDefault();
+      const pt = getPoint(e);
+      ctx.beginPath();
+      ctx.moveTo(lastPt.x, lastPt.y);
+      ctx.lineTo(pt.x, pt.y);
+      ctx.strokeStyle = '#1C1B18';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      lastPt = pt;
+    });
+
+    const stopDrawing = () => {
+      drawing = false;
+      lastPt = null;
+    };
+    canvas.addEventListener('pointerup', stopDrawing);
+    canvas.addEventListener('pointercancel', stopDrawing);
+  }
+
+  function clearTraceCanvas(canvas) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
+  }
+
+  function renderKanaLearn() {
+    const panel = document.getElementById('kana-learn-panel');
+    if (!panel || !DATA.KANA_ROW_LESSONS) return;
+
+    const rowKeys = getLearnRowOrder(state.kanaScript);
+    if (!rowKeys.includes(state.learnRow)) {
+      state.learnRow = rowKeys[0];
+    }
+
+    const rowKey = state.learnRow;
+    const rowIdx = rowKeys.indexOf(rowKey);
+    const lesson = DATA.KANA_ROW_LESSONS[rowKey];
+    const rowChars = getLearnRowChars(rowKey, state.kanaScript);
+    if (!lesson) return;
+
+    const pillsHtml = rowKeys
+      .map((rk) => {
+        const chars = getLearnRowChars(rk, state.kanaScript);
+        const preview = chars
+          .slice(0, 5)
+          .map((c) => c.char)
+          .join('');
+        const isRowDone = chars.length > 0 && chars.every((c) => !!state.masteredKana[c.char]);
+        const shortName = rk === 'wa_n' ? 'wa/n' : rk;
+        return `
+          <button
+            type="button"
+            class="filter-pill learn-row-pill${rk === rowKey ? ' is-active' : ''}${isRowDone ? ' is-row-done' : ''}"
+            data-learn-row="${esc(rk)}"
+          >
+            ${esc(shortName)} · ${esc(preview)}${isRowDone ? ' ✓' : ''}
+          </button>
+        `;
+      })
+      .join('');
+
+    const rowSpeechText = rowChars.map((c) => c.char).join('、');
+
+    const cardsHtml = rowChars
+      .map((item) => {
+        const mastered = !!state.masteredKana[item.char];
+        const traceOpen = activeTraceChars.has(item.char);
+        const exampleHtml = item.example
+          ? `
+            <div class="learn-example-row">
+              <div>
+                <strong style="font-family:var(--font-jp);">${esc(item.example.jp)}</strong>
+                <span style="font-size:0.82rem;color:var(--ink-secondary);"><span class="romaji-text">${esc(item.example.romaji)} · </span>${esc(item.example.en)}</span>
+              </div>
+              <button type="button" class="btn-secondary btn-xs" data-learn-speak="${esc(item.example.jp)}">Speak</button>
+            </div>
+          `
+          : '';
+
+        return `
+          <article class="learn-char-card${mastered ? ' is-mastered' : ''}" data-learn-card="${esc(item.char)}">
+            <div class="learn-char-head">
+              <div class="learn-glyph">${esc(item.char)}</div>
+              <div>
+                <div class="learn-romaji-title">${esc(item.romaji)}</div>
+                ${item.origin ? `<span class="kana-origin-badge yue-text">源於「${esc(item.origin)}」</span>` : ''}
+                <div class="learn-sayit-row">
+                  ${item.sayIt ? `<span class="learn-sayit">Say: ${esc(item.sayIt)}</span>` : ''}
+                  ${item.yue ? `<span class="learn-sayit-yue yue-text">${esc(item.yue)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            ${item.mnemonic ? `<div class="learn-detail-block"><strong>Memory hook:</strong> ${esc(item.mnemonic)}</div>` : ''}
+            ${item.strokes ? `<div class="learn-strokes"><strong>Writing:</strong> ${esc(item.strokes)}</div>` : ''}
+            ${exampleHtml}
+
+            <div class="learn-card-actions">
+              <button type="button" class="btn-secondary btn-xs" data-learn-speak="${esc(item.char)}">Speak</button>
+              <button type="button" class="btn-secondary btn-xs" data-learn-speak-slow="${esc(item.char)}">Slow</button>
+              <button type="button" class="btn-secondary btn-xs${traceOpen ? ' is-active' : ''}" data-learn-toggle-trace="${esc(item.char)}" aria-expanded="${traceOpen}">${traceOpen ? 'Hide Trace' : 'Trace'}</button>
+              <button type="button" class="btn-secondary btn-xs${mastered ? ' is-mastered' : ''}" data-learn-master="${esc(item.char)}">${mastered ? '✓ Mastered' : 'Mark Mastered'}</button>
+            </div>
+
+            <div class="trace-pad-panel" data-trace-panel="${esc(item.char)}" ${traceOpen ? '' : 'hidden'}>
+              <div class="trace-pad-wrap">
+                <span class="trace-guide-char" aria-hidden="true">${esc(item.char)}</span>
+                <canvas class="trace-canvas" width="360" height="360" data-trace-canvas="${esc(item.char)}"></canvas>
+              </div>
+              <div class="trace-pad-controls">
+                <span>Trace over the faint guide</span>
+                <button type="button" class="btn-text btn-xs" data-trace-clear="${esc(item.char)}">Clear</button>
+              </div>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+
+    let travelWords = [];
+    if (state.kanaScript === 'katakana') {
+      travelWords = lesson.katakanaWords || [];
+    } else if (state.kanaScript === 'dakuten') {
+      travelWords = [...(lesson.hiraganaWords || []), ...(lesson.katakanaWords || [])];
+    } else {
+      travelWords = lesson.hiraganaWords || [];
+    }
+
+    const wordsHtml = travelWords
+      .map(
+        (w) => `
+          <button type="button" class="learn-word-chip" data-learn-speak="${esc(w.jp)}">
+            <span class="learn-word-jp">${esc(w.jp)}</span>
+            <span class="learn-word-sub"><span class="romaji-text">${esc(w.romaji)} · </span>${esc(w.en)}${w.yue ? `<span class="yue-text"> · ${esc(w.yue)}</span>` : ''}</span>
+          </button>
+        `
+      )
+      .join('');
+
+    const nextRowKey = rowIdx >= 0 && rowIdx < rowKeys.length - 1 ? rowKeys[rowIdx + 1] : null;
+
+    panel.innerHTML = `
+      <div class="segmented-pills scrollable-pills learn-row-pills" role="tablist" aria-label="Kana row lessons">
+        ${pillsHtml}
+      </div>
+
+      <section class="learn-banner">
+        <div class="learn-banner-top">
+          <h3 class="learn-banner-title">${esc(lesson.title)}</h3>
+          <div class="learn-banner-actions">
+            <button type="button" class="btn-primary btn-sm" data-learn-play-row="${esc(rowSpeechText)}">Play Whole Row</button>
+            <button type="button" class="btn-secondary btn-sm" data-learn-play-row-slow="${esc(rowSpeechText)}">Slow (0.75×)</button>
+          </div>
+        </div>
+        <p class="learn-formula">${esc(lesson.formula)}</p>
+        <div class="learn-tip">${esc(lesson.tip)}</div>
+        ${lesson.yueTip ? `<div class="learn-tip-yue yue-text">${esc(lesson.yueTip)}</div>` : ''}
+      </section>
+
+      <div class="learn-cards-grid">
+        ${cardsHtml}
+      </div>
+
+      ${
+        wordsHtml
+          ? `
+        <section class="learn-words-box">
+          <h4 class="card-heading">Real Travel Words Using This Row <span class="yue-text">· 即學即用旅遊詞</span></h4>
+          <div class="learn-words-grid">
+            ${wordsHtml}
+          </div>
+        </section>
+      `
+          : ''
+      }
+
+      <div class="learn-footer-actions">
+        <button type="button" class="btn-secondary btn-sm" data-learn-quiz-row="${esc(rowKey)}">Quiz Just This Row →</button>
+        <button type="button" class="btn-secondary btn-sm" data-learn-quiz-upto="${esc(rowKey)}">Quiz Rows Up To Here →</button>
+        ${nextRowKey ? `<button type="button" class="btn-primary btn-sm" data-learn-next-row="${esc(nextRowKey)}">Next Row →</button>` : ''}
+      </div>
+    `;
+
+    panel.querySelectorAll('.trace-canvas').forEach((canvas) => {
+      initTraceCanvas(canvas);
+    });
   }
 
   function renderKanaChart() {
@@ -515,6 +804,30 @@
     document.getElementById('kana-modal-script').textContent = item.scriptName;
     document.getElementById('kana-modal-char').textContent = item.char;
     document.getElementById('kana-modal-romaji').textContent = item.romaji;
+
+    const originEl = document.getElementById('kana-modal-origin');
+    if (originEl) {
+      originEl.textContent = item.origin ? `源於「${item.origin}」` : '';
+      originEl.hidden = !item.origin;
+    }
+
+    const sayItEl = document.getElementById('kana-modal-sayit');
+    if (sayItEl) {
+      sayItEl.textContent = item.sayIt || '';
+      sayItEl.hidden = !item.sayIt;
+    }
+
+    const sayItYueEl = document.getElementById('kana-modal-sayit-yue');
+    if (sayItYueEl) {
+      sayItYueEl.textContent = item.yue || '';
+      sayItYueEl.hidden = !item.yue;
+    }
+
+    const strokesEl = document.getElementById('kana-modal-strokes');
+    if (strokesEl) {
+      strokesEl.textContent = item.strokes ? `Writing: ${item.strokes}` : '';
+      strokesEl.hidden = !item.strokes;
+    }
 
     const mnemonicEl = document.getElementById('kana-modal-mnemonic');
     mnemonicEl.textContent = item.mnemonic || `Voiced / p-sound variation pronounced "${item.romaji}".`;
@@ -734,6 +1047,7 @@
       <p class="helper-note">Read this real Japanese sign or menu word aloud before revealing its meaning.</p>
       <div class="word-drill-reveal" ${wordDrillRevealed ? '' : 'hidden'}>
         <div style="font-weight:700;font-size:1.1rem;">${esc(w.en)}</div>
+        ${w.yue ? `<div class="phrase-yue yue-text" style="margin-top:4px;">${esc(w.yue)}</div>` : ''}
         <div class="romaji-text" style="color:var(--indigo);font-weight:600;margin-top:4px;">${esc(w.romaji)}</div>
       </div>
       <div class="word-drill-actions">
@@ -791,6 +1105,7 @@
         <p class="pattern-kana">${esc(built.kana)}</p>
         <p class="pattern-romaji romaji-text">${esc(built.romaji)}</p>
         <p class="pattern-en">${esc(built.en)}</p>
+        ${built.yue ? `<p class="phrase-yue yue-text">${esc(built.yue)}</p>` : ''}
       </div>
       <div class="pattern-output-actions">
         <button type="button" class="btn-primary btn-sm" id="pattern-speak-btn">Speak</button>
@@ -802,7 +1117,7 @@
     chipsEl.innerHTML = tpl.chips
       .map(
         (c, i) =>
-          `<button type="button" class="vocab-chip ${i === chipIdx ? 'is-active' : ''}" data-pattern-chip="${i}">${esc(c.en)} · ${esc(c.jp)}</button>`
+          `<button type="button" class="vocab-chip ${i === chipIdx ? 'is-active' : ''}" data-pattern-chip="${i}">${esc(c.en)}${c.yue ? `<span class="yue-text"> / ${esc(c.yue)}</span>` : ''} · ${esc(c.jp)}</button>`
       )
       .join('');
 
@@ -831,10 +1146,11 @@
       if (!q) return true;
       return (
         p.en.toLowerCase().includes(q) ||
+        (p.yue && p.yue.toLowerCase().includes(q)) ||
         p.romaji.toLowerCase().includes(q) ||
         p.kana.toLowerCase().includes(q) ||
         p.jp.toLowerCase().includes(q) ||
-        p.note.toLowerCase().includes(q)
+        (p.note && p.note.toLowerCase().includes(q))
       );
     });
 
@@ -872,6 +1188,7 @@
               <p class="phrase-kana">${esc(p.kana)}</p>
               <p class="phrase-romaji romaji-text">${esc(p.romaji)}</p>
               <p class="phrase-en">${esc(p.en)}</p>
+              ${p.yue ? `<p class="phrase-yue yue-text">${esc(p.yue)}</p>` : ''}
             </div>
             <p class="phrase-note">${esc(p.note)}</p>
             <div class="phrase-actions">
@@ -889,7 +1206,8 @@
     currentShowLocalItem = item;
     document.getElementById('show-local-jp').textContent = item.jp;
     document.getElementById('show-local-kana').textContent = item.kana;
-    document.getElementById('show-local-en').textContent = item.en;
+    document.getElementById('show-local-en').innerHTML =
+      esc(item.en) + (item.yue ? '<span class="yue-text"> · ' + esc(item.yue) + '</span>' : '');
     document.getElementById('show-local-romaji').textContent = item.romaji;
     document.getElementById('show-local-modal').hidden = false;
   }
@@ -936,6 +1254,7 @@
               <div>
                 <h3 class="kanji-meaning">${esc(k.meaning)}</h3>
                 <p class="kanji-reading">${esc(k.reading)} <span class="romaji-text">· ${esc(k.romaji)}</span></p>
+                ${k.yue ? `<p class="kanji-yue yue-text">${esc(k.yue)}</p>` : ''}
               </div>
             </div>
             <p class="kanji-hint">${esc(k.hint)}</p>
@@ -1098,6 +1417,7 @@
             <p class="chat-jp">${esc(entry.jp)}</p>
             <p class="chat-romaji romaji-text">${esc(entry.romaji)}</p>
             <p class="chat-en">${esc(entry.en)}</p>
+            ${entry.yue ? `<p class="chat-yue yue-text">${esc(entry.yue)}</p>` : ''}
             <div class="chat-actions">
               <button type="button" class="btn-secondary btn-xs" data-speak-text="${esc(entry.jp)}">Replay Audio</button>
             </div>
@@ -1142,6 +1462,7 @@
         <p class="chat-jp">${esc(turn.staffJp)}</p>
         <p class="chat-romaji romaji-text">${esc(turn.staffRomaji)}</p>
         <p class="chat-en">${esc(turn.staffEn)}</p>
+        ${turn.staffYue ? `<p class="chat-yue yue-text">${esc(turn.staffYue)}</p>` : ''}
         <div class="chat-actions">
           <button type="button" class="btn-primary btn-xs" id="rp-play-staff">Listen (1.0×)</button>
           <button type="button" class="btn-secondary btn-xs" id="rp-play-staff-slow">Slow (0.75×)</button>
@@ -1157,6 +1478,7 @@
           <button type="button" class="${cls}" data-rp-choice="${idx}" ${roleplaySession.turnAnswered ? 'disabled' : ''}>
             <span class="roleplay-choice-jp">${esc(ch.jp)}</span>
             <span class="roleplay-choice-meta"><span class="romaji-text">${esc(ch.romaji)} · </span>${esc(ch.en)}</span>
+            ${ch.yue ? `<span class="chat-yue yue-text" style="display:block;font-size:0.8rem;">${esc(ch.yue)}</span>` : ''}
           </button>
         `;
       })
@@ -1237,8 +1559,8 @@
       }
       document.getElementById('rp-next-turn').addEventListener('click', () => {
         roleplaySession.history.push(
-          { role: 'staff', jp: turn.staffJp, romaji: turn.staffRomaji, en: turn.staffEn },
-          { role: 'user', jp: correctChoice.jp, romaji: correctChoice.romaji, en: correctChoice.en }
+          { role: 'staff', jp: turn.staffJp, romaji: turn.staffRomaji, en: turn.staffEn, yue: turn.staffYue || '' },
+          { role: 'user', jp: correctChoice.jp, romaji: correctChoice.romaji, en: correctChoice.en, yue: correctChoice.yue || '' }
         );
         if (roleplaySession.turnIndex + 1 >= sc.turns.length) {
           roleplaySession.completed = true;
@@ -1316,6 +1638,16 @@
     });
 
     // Header toggles
+    const yueToggle = document.getElementById('toggle-yue');
+    if (yueToggle) {
+      yueToggle.addEventListener('click', () => {
+        state.showYue = state.showYue === false ? true : false;
+        saveState();
+        syncHeaderControls();
+        showToast(state.showYue ? 'English + 粵語 teaching enabled' : 'English-only mode (粵語 hidden)');
+      });
+    }
+
     document.getElementById('toggle-romaji').addEventListener('click', () => {
       state.hideRomaji = !state.hideRomaji;
       saveState();
@@ -1412,11 +1744,159 @@
       btn.addEventListener('click', () => {
         state.kanaScript = btn.dataset.script;
         state.quizRows = btn.dataset.script === 'dakuten' ? ['ga', 'za'] : ['a', 'ka'];
+        const validRows = getLearnRowOrder(state.kanaScript);
+        if (!validRows.includes(state.learnRow)) {
+          state.learnRow = validRows[0];
+        }
+        activeTraceChars.clear();
         kanaQuizState.currentItem = null;
         saveState();
         renderKanaTab();
       });
     });
+
+    const learnPanel = document.getElementById('kana-learn-panel');
+    if (learnPanel) {
+      learnPanel.addEventListener('click', (e) => {
+        const rowBtn = e.target.closest('[data-learn-row]');
+        if (rowBtn) {
+          state.learnRow = rowBtn.dataset.learnRow;
+          activeTraceChars.clear();
+          saveState();
+          renderKanaLearn();
+          return;
+        }
+
+        const playRowBtn = e.target.closest('[data-learn-play-row]');
+        if (playRowBtn) {
+          speakLearnText(playRowBtn.dataset.learnPlayRow, false);
+          return;
+        }
+
+        const playRowSlowBtn = e.target.closest('[data-learn-play-row-slow]');
+        if (playRowSlowBtn) {
+          speakLearnText(playRowSlowBtn.dataset.learnPlayRowSlow, true);
+          return;
+        }
+
+        const speakBtn = e.target.closest('[data-learn-speak]');
+        if (speakBtn) {
+          speakLearnText(speakBtn.dataset.learnSpeak, false);
+          return;
+        }
+
+        const speakSlowBtn = e.target.closest('[data-learn-speak-slow]');
+        if (speakSlowBtn) {
+          speakLearnText(speakSlowBtn.dataset.learnSpeakSlow, true);
+          return;
+        }
+
+        const traceBtn = e.target.closest('[data-learn-toggle-trace]');
+        if (traceBtn) {
+          const ch = traceBtn.dataset.learnToggleTrace;
+          const card = traceBtn.closest('.learn-char-card');
+          if (!card) return;
+          const panelEl = card.querySelector('.trace-pad-panel');
+          const canvas = card.querySelector('.trace-canvas');
+          if (activeTraceChars.has(ch)) {
+            activeTraceChars.delete(ch);
+            if (panelEl) panelEl.hidden = true;
+            traceBtn.classList.remove('is-active');
+            traceBtn.setAttribute('aria-expanded', 'false');
+            traceBtn.textContent = 'Trace';
+          } else {
+            activeTraceChars.add(ch);
+            if (panelEl) panelEl.hidden = false;
+            traceBtn.classList.add('is-active');
+            traceBtn.setAttribute('aria-expanded', 'true');
+            traceBtn.textContent = 'Hide Trace';
+            if (canvas) initTraceCanvas(canvas);
+          }
+          return;
+        }
+
+        const clearBtn = e.target.closest('[data-trace-clear]');
+        if (clearBtn) {
+          const card = clearBtn.closest('.learn-char-card');
+          const canvas = card ? card.querySelector('.trace-canvas') : null;
+          if (canvas) clearTraceCanvas(canvas);
+          return;
+        }
+
+        const masterBtn = e.target.closest('[data-learn-master]');
+        if (masterBtn) {
+          const ch = masterBtn.dataset.learnMaster;
+          const isMastered = !state.masteredKana[ch];
+          state.masteredKana[ch] = isMastered;
+          saveState();
+          updateKanaSummary();
+          updateHeroStats();
+          const card = masterBtn.closest('.learn-char-card');
+          if (card) card.classList.toggle('is-mastered', isMastered);
+          masterBtn.classList.toggle('is-mastered', isMastered);
+          masterBtn.textContent = isMastered ? '✓ Mastered' : 'Mark Mastered';
+
+          const rowChars = getLearnRowChars(state.learnRow, state.kanaScript);
+          const isRowDone = rowChars.length > 0 && rowChars.every((c) => !!state.masteredKana[c.char]);
+          const activePill = learnPanel.querySelector('.learn-row-pill.is-active');
+          if (activePill) {
+            activePill.classList.toggle('is-row-done', isRowDone);
+            const preview = rowChars
+              .slice(0, 5)
+              .map((c) => c.char)
+              .join('');
+            const shortName = state.learnRow === 'wa_n' ? 'wa/n' : state.learnRow;
+            activePill.textContent = `${shortName} · ${preview}${isRowDone ? ' ✓' : ''}`;
+          }
+          return;
+        }
+
+        const quizRowBtn = e.target.closest('[data-learn-quiz-row]');
+        if (quizRowBtn) {
+          const rk = quizRowBtn.dataset.learnQuizRow;
+          const lesson = DATA.KANA_ROW_LESSONS && DATA.KANA_ROW_LESSONS[rk];
+          state.quizRows = lesson && Array.isArray(lesson.rows) ? lesson.rows.slice() : [rk];
+          state.kanaMode = 'quiz';
+          kanaQuizState.currentItem = null;
+          saveState();
+          renderKanaTab();
+          window.scrollTo(0, 0);
+          return;
+        }
+
+        const quizUpToBtn = e.target.closest('[data-learn-quiz-upto]');
+        if (quizUpToBtn) {
+          const rk = quizUpToBtn.dataset.learnQuizUpto;
+          const rowKeys = getLearnRowOrder(state.kanaScript);
+          const idx = Math.max(0, rowKeys.indexOf(rk));
+          const collected = [];
+          rowKeys.slice(0, idx + 1).forEach((k) => {
+            const lesson = DATA.KANA_ROW_LESSONS && DATA.KANA_ROW_LESSONS[k];
+            if (lesson && Array.isArray(lesson.rows)) {
+              collected.push(...lesson.rows);
+            } else {
+              collected.push(k);
+            }
+          });
+          state.quizRows = collected;
+          state.kanaMode = 'quiz';
+          kanaQuizState.currentItem = null;
+          saveState();
+          renderKanaTab();
+          window.scrollTo(0, 0);
+          return;
+        }
+
+        const nextRowBtn = e.target.closest('[data-learn-next-row]');
+        if (nextRowBtn) {
+          state.learnRow = nextRowBtn.dataset.learnNextRow;
+          activeTraceChars.clear();
+          saveState();
+          renderKanaLearn();
+          window.scrollTo(0, 0);
+        }
+      });
+    }
 
     document.getElementById('kana-grid').addEventListener('click', (e) => {
       const tile = e.target.closest('[data-open-kana]');
@@ -1484,6 +1964,7 @@
       syncKanaMasterButton();
       updateKanaSummary();
       updateHeroStats();
+      if (state.kanaMode === 'learn') renderKanaLearn();
       if (state.kanaMode === 'chart') renderKanaChart();
     });
 

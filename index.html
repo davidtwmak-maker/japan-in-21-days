@@ -37,6 +37,10 @@
       </nav>
 
       <div class="header-controls">
+        <button type="button" class="control-pill" id="toggle-yue" aria-pressed="true" title="Toggle Cantonese explanations (廣東話輔助)">
+          <span class="control-label">粵</span>
+          <span class="control-state" id="yue-state-label">On</span>
+        </button>
         <button type="button" class="control-pill" id="toggle-romaji" aria-pressed="false" title="Toggle romaji pronunciation guides">
           <span class="control-label">Romaji</span>
           <span class="control-state" id="romaji-state-label">On</span>
@@ -126,7 +130,8 @@
 
       <div class="section-toolbar">
         <div class="segmented-pills" role="tablist" aria-label="Kana learning mode">
-          <button type="button" class="filter-pill is-active" data-kana-mode="chart" id="kana-mode-chart">Chart</button>
+          <button type="button" class="filter-pill is-active" data-kana-mode="learn" id="kana-mode-learn">Learn</button>
+          <button type="button" class="filter-pill" data-kana-mode="chart" id="kana-mode-chart">Chart</button>
           <button type="button" class="filter-pill" data-kana-mode="quiz" id="kana-mode-quiz">Quiz</button>
           <button type="button" class="filter-pill" data-kana-mode="words" id="kana-mode-words">Word Drill</button>
         </div>
@@ -138,8 +143,11 @@
         </div>
       </div>
 
+      <!-- Kana Mode 0: Guided Row Lesson -->
+      <div id="kana-learn-panel" class="kana-panel"></div>
+
       <!-- Kana Mode 1: Gojuon Chart -->
-      <div id="kana-chart-panel" class="kana-panel">
+      <div id="kana-chart-panel" class="kana-panel" hidden>
         <p class="helper-note">Tap any character to hear native pronunciation, see a memory hook, and mark it mastered. Mastered tiles show a subtle matcha stamp.</p>
         <div class="kana-column-headers" aria-hidden="true">
           <span></span>
@@ -225,7 +233,7 @@
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input type="search" id="phrase-search" class="search-input" placeholder="Search English, romaji, or kana (e.g., ramen, train, check)..." aria-label="Search travel phrases">
+          <input type="search" id="phrase-search" class="search-input" placeholder="Search English, 廣東話, romaji, or kana (e.g., ramen, 埋單, train)..." aria-label="Search travel phrases">
           <button type="button" class="clear-search-btn" id="clear-phrase-search" hidden aria-label="Clear search">Clear</button>
         </div>
         <div class="segmented-pills scrollable-pills" id="phrase-category-tabs" role="tablist" aria-label="Phrase categories">
@@ -345,8 +353,12 @@
       <div class="kana-modal-hero">
         <div class="kana-modal-char" id="kana-modal-char">あ</div>
         <div class="kana-modal-romaji" id="kana-modal-romaji">a</div>
+        <div class="kana-origin-badge yue-text" id="kana-modal-origin"></div>
+        <div class="kana-modal-sayit" id="kana-modal-sayit"></div>
+        <div class="kana-modal-sayit-yue yue-text" id="kana-modal-sayit-yue"></div>
       </div>
       <div class="kana-modal-mnemonic" id="kana-modal-mnemonic"></div>
+      <div class="kana-modal-strokes" id="kana-modal-strokes"></div>
       <div class="kana-modal-example" id="kana-modal-example"></div>
       <div class="modal-actions">
         <button type="button" class="btn-primary" id="kana-modal-speak">Speak (1.0×)</button>
